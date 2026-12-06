@@ -1,0 +1,10 @@
+[project]
+name = "ravel"
+version = "0.1.0"
+description = "RAVEL: Offline-first multi-camera surveillance video analysis and contextual memory"
+readme = "SPEC.md"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
