@@ -50,6 +50,19 @@ class AggregationConfig:
     merge_gap_seconds: float = 2.0
     default_time_uncertainty: float | None = None
 
+    @classmethod
+    def from_window_grid(cls, window_seconds: float, stride_seconds: float, *,
+                         min_confidence: float = 0.5, merge_gap_seconds: float = 2.0):
+        """Opt-in resolution estimate for windows, not calibrated detection error.
+
+        Allow one window for within-clip ambiguity plus one sampling step.
+        Validate against hand-labelled boundaries before using in experiments.
+        """
+        if not all(math.isfinite(x) and x > 0 for x in (window_seconds, stride_seconds)):
+            raise ValueError("Window and stride must be finite and positive")
+        return cls(min_confidence=min_confidence, merge_gap_seconds=merge_gap_seconds,
+                   default_time_uncertainty=window_seconds + stride_seconds)
+
     def __post_init__(self) -> None:
         if not (0.0 <= self.min_confidence <= 1.0):
             raise ValueError(
@@ -61,7 +74,7 @@ class AggregationConfig:
             )
         if (
             self.default_time_uncertainty is not None
-            and self.default_time_uncertainty < 0.0
+            and not (0 <= self.default_time_uncertainty < math.inf)
         ):
             raise ValueError(
                 "default_time_uncertainty must be >= 0.0 when provided, "

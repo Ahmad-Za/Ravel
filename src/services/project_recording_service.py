@@ -458,7 +458,7 @@ class ProjectRecordingService:
         return [self._build_relation_detail(rel) for rel in relations]
 
     def get_connected_events(self, event_id: str) -> list[EventRecord]:
-        """Derive connected EventRecords on-the-fly from stored relations (no cluster table)."""
+        """Return direct supported neighbors of any type, not an incident cluster."""
         return self._repo.get_connected_events(event_id)
 
     def run_baseline_matcher(

@@ -6,7 +6,6 @@ import json
 import re
 import sqlite3
 import uuid
-from collections import deque
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1432,46 +1431,20 @@ class ContextualMemoryRepository:
         return [self._row_to_event_relation(r) for r in rows]
 
     def get_connected_events(self, event_id: str) -> list[EventRecord]:
-        """Derive connected EventRecords on-the-fly via event_relation (no cluster table)."""
-        # Verify starting event exists.
+        """Direct supported neighbors of any type, never a transitive cluster."""
         self.get_event_record(event_id)
-
-        visited: set[str] = {event_id}
-        queue: deque[str] = deque([event_id])
-        connected_ids: list[str] = []
-
-        while queue:
-            current_id = queue.popleft()
-            rows = self._execute(
-                """
-                SELECT source_event_id, target_event_id
-                FROM event_relation
-                WHERE source_event_id = ? OR target_event_id = ?
-                """,
-                (current_id, current_id),
-            ).fetchall()
-            for row in rows:
-                neighbor = (
-                    row["target_event_id"]
-                    if row["source_event_id"] == current_id
-                    else row["source_event_id"]
-                )
-                if neighbor not in visited:
-                    visited.add(neighbor)
-                    queue.append(neighbor)
-                    connected_ids.append(neighbor)
-
-        if not connected_ids:
-            return []
-
-        placeholders = ", ".join("?" for _ in connected_ids)
         rows = self._execute(
-            f"""
-            SELECT * FROM event_record
-            WHERE event_id IN ({placeholders})
+            """
+            SELECT * FROM event_record WHERE event_id IN (
+                SELECT target_event_id FROM event_relation
+                WHERE source_event_id = ? AND relation_status = 'SUPPORTED'
+                UNION
+                SELECT source_event_id FROM event_relation
+                WHERE target_event_id = ? AND relation_status = 'SUPPORTED'
+            )
             ORDER BY start_time, event_id
             """,
-            connected_ids,
+            (event_id, event_id),
         ).fetchall()
         return [self._row_to_event_record(r) for r in rows]
 

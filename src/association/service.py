@@ -46,7 +46,7 @@ class _ParsedCoverage:
 
 
 @dataclass(frozen=True)
-class _PairAlignment:
+class PairAlignment:
     sync_valid: bool
     same_recording: bool
     start_a: float | None
@@ -156,11 +156,11 @@ def _classify_spatial_coverage(
     return SpatialCoverageClass.UNKNOWN, "Undocumented spatial coverage_info for one or both cameras"
 
 
-def _align_pair(
+def align_pair(
     event_a: EventRecord,
     event_b: EventRecord,
     context: AssociationContext,
-) -> _PairAlignment:
+) -> PairAlignment:
     rec_a = context.recordings.get(event_a.recording_id)
     rec_b = context.recordings.get(event_b.recording_id)
 
@@ -176,7 +176,7 @@ def _align_pair(
         )
         delta_overlap = min(end_a, end_b) - max(start_a, start_b)
         gap_ab = start_b - end_a
-        return _PairAlignment(
+        return PairAlignment(
             sync_valid=True,
             same_recording=True,
             start_a=start_a,
@@ -200,7 +200,7 @@ def _align_pair(
         or rec_a.time_offset_seconds is None
         or rec_b.time_offset_seconds is None
     ):
-        return _PairAlignment(
+        return PairAlignment(
             sync_valid=False,
             same_recording=False,
             start_a=None,
@@ -241,7 +241,7 @@ def _align_pair(
     gap_ab = start_b - end_a
     sync_group = context.sync_groups[rec_a.sync_group_id]
 
-    return _PairAlignment(
+    return PairAlignment(
         sync_valid=True,
         same_recording=False,
         start_a=start_a,
@@ -342,7 +342,7 @@ class EventAssociationService:
                 ):
                     continue
 
-                alignment = _align_pair(e_a, e_b, context)
+                alignment = align_pair(e_a, e_b, context)
 
                 same_inc = self._evaluate_same_incident(
                     e_a, e_b, alignment, context, sorted_events, timestamp
@@ -381,7 +381,7 @@ class EventAssociationService:
         self,
         src: EventRecord,
         tgt: EventRecord,
-        alignment: _PairAlignment,
+        alignment: PairAlignment,
         context: AssociationContext,
         all_events: Sequence[EventRecord],
         timestamp: str,
@@ -669,7 +669,7 @@ class EventAssociationService:
             relation_type=RelationType.SAME_INCIDENT,
             status=RelationStatus.SUPPORTED,
             reason=(
-                f"Overlap delta={delta_overlap:.3f}s exceeds U_total={u_total:.3f}s "
+                f"Possible same incident, subject to review. Overlap delta={delta_overlap:.3f}s exceeds U_total={u_total:.3f}s "
                 f"with overlapping spatial coverage and no competing candidates."
             ),
             evidence=evidence,
@@ -696,7 +696,7 @@ class EventAssociationService:
                 if cand.recording_id == anchor.recording_id:
                     continue
 
-                cand_align = _align_pair(anchor, cand, context)
+                cand_align = align_pair(anchor, cand, context)
                 if not cand_align.sync_valid or cand_align.delta_overlap is None:
                     continue
 
@@ -727,7 +727,7 @@ class EventAssociationService:
         self,
         src: EventRecord,
         tgt: EventRecord,
-        alignment: _PairAlignment,
+        alignment: PairAlignment,
         timestamp: str,
     ) -> EvaluatedRelation | None:
         if alignment.sync_valid:
@@ -830,7 +830,7 @@ class EventAssociationService:
         self,
         src: EventRecord,
         tgt: EventRecord,
-        canonical_alignment: _PairAlignment,
+        canonical_alignment: PairAlignment,
         *,
         reverse: bool,
         timestamp: str,
@@ -921,7 +921,7 @@ class EventAssociationService:
         self,
         src: EventRecord,
         tgt: EventRecord,
-        alignment: _PairAlignment,
+        alignment: PairAlignment,
         timestamp: str,
     ) -> EvaluatedRelation | None:
         max_gap = self._config.context_related_max_gap_seconds

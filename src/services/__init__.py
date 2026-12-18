@@ -18,7 +18,11 @@ from src.services.models import (
 from src.services.project_recording_service import ProjectRecordingService
 from src.services.review_service import ReviewService
 
+from src.services.retrieval import ContextRetrievalService, Timeline
+
 __all__ = [
+    "ContextRetrievalService",
+    "Timeline",
     "BatchProcessingService",
     "BatchProcessingSummary",
     "EventDetail",
